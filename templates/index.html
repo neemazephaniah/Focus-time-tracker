@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;
+  --border:rgba(255,255,255,0.08);--text:#e6edf3;--muted:#7d8590;
+  --cyan:#39d0d8;--green:#2ea043;--green-light:#56d364;
+  --orange:#f78166;--purple:#a78bfa;--yellow:#e3b341;--red:#da3633;
+  --card-radius:12px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+.app{display:flex;height:100vh;overflow:hidden;}
+
+/* SIDEBAR */
+.sidebar{width:220px;min-width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 0;overflow-y:auto;}
+.sidebar-logo{font-family:'Space Mono',monospace;font-size:15px;font-weight:700;color:var(--cyan);padding:0 20px 28px;letter-spacing:-0.5px;}
+.sidebar-logo span{color:var(--muted);font-weight:400;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;cursor:pointer;font-size:14px;font-weight:500;color:var(--muted);border-left:3px solid transparent;transition:all 0.15s;user-select:none;}
+.nav-item:hover{color:var(--text);background:rgba(255,255,255,0.04);}
+.nav-item.active{color:var(--cyan);border-left-color:var(--cyan);background:rgba(57,208,216,0.06);}
+.nav-icon{font-size:16px;width:18px;text-align:center;}
+.sidebar-section{font-size:10px;font-weight:600;letter-spacing:1px;color:var(--muted);text-transform:uppercase;padding:20px 20px 8px;}
+
+/* MAIN */
+.main{flex:1;overflow-y:auto;padding:28px 32px;}
+.page{display:none;}.page.active{display:block;}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;}
+.page-title{font-family:'Space Mono',monospace;font-size:20px;font-weight:700;color:var(--text);}
+.page-title span{color:var(--cyan);}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:20px 24px;}
+
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:20px 22px;position:relative;overflow:hidden;}
+.stat-card.streak-current{border-color:rgba(247,129,102,0.3);background:linear-gradient(135deg,#1a1008,#1c1510);}
+.stat-card.streak-best{border-color:rgba(86,211,100,0.3);background:linear-gradient(135deg,#0a1a0e,#0d1c10);}
+.stat-icon{font-size:28px;margin-bottom:8px;}
+.stat-label{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.stat-value{font-family:'Space Mono',monospace;font-size:28px;font-weight:700;line-height:1;}
+.stat-value.cyan{color:var(--cyan);}.stat-value.orange{color:var(--orange);}.stat-value.green{color:var(--green-light);}
+.stat-sub{font-size:12px;color:var(--muted);margin-top:4px;}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px;}
+.mini-stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:16px 18px;text-align:center;}
+.mini-stat .val{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--cyan);}
+.mini-stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-top:4px;}
+.mini-stat.clickable{cursor:pointer;transition:border-color 0.15s,background 0.15s;}
+.mini-stat.clickable:hover{border-color:var(--cyan);background:rgba(57,208,216,0.06);}
+
+/* GOAL BAR */
+.goal-banner{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:16px 24px;margin-bottom:14px;}
+.goal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.goal-label{font-size:13px;font-weight:600;color:var(--text);}
+.goal-val{font-family:'Space Mono',monospace;font-size:13px;color:var(--cyan);}
+.goal-bar-bg{background:var(--bg3);border-radius:99px;height:8px;overflow:hidden;}
+.goal-bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--purple));transition:width 0.6s ease;}
+.goal-bar-fill.done{background:linear-gradient(90deg,var(--green),var(--green-light));}
+
+/* WEEK BANNER */
+.week-banner{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:16px 24px;display:flex;align-items:center;gap:24px;margin-bottom:14px;}
+.week-label{font-size:14px;font-weight:600;color:var(--text);}
+.week-stat{display:flex;align-items:baseline;gap:6px;}
+.week-stat .wval{font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--cyan);}
+.week-stat .wlbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;}
+.week-stat .wval.purple{color:var(--purple);}
+
+/* CHARTS */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:20px 22px;}
+.chart-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.chart-title .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);}
+
+/* HEATMAP */
+.heatmap-wrap{overflow-x:auto;}
+.heatmap-grid{display:flex;gap:3px;}
+.heatmap-col{display:flex;flex-direction:column;gap:3px;}
+.heatmap-cell{width:12px;height:12px;border-radius:2px;background:var(--bg3);transition:transform 0.1s;cursor:default;}
+.heatmap-cell:hover{transform:scale(1.3);z-index:10;}
+.hm-0{background:var(--bg3);}.hm-1{background:#0e4429;}.hm-2{background:#006d32;}.hm-3{background:#26a641;}.hm-4{background:#39d353;}
+.heatmap-legend{display:flex;align-items:center;gap:4px;margin-top:10px;font-size:11px;color:var(--muted);}
+.heatmap-legend .hm-cell-sm{width:10px;height:10px;border-radius:2px;}
+
+/* QUOTE */
+.quote-card{background:linear-gradient(135deg,rgba(167,139,250,0.08),rgba(57,208,216,0.06));border:1px solid rgba(167,139,250,0.2);border-radius:var(--card-radius);padding:16px 20px;margin-bottom:14px;display:flex;align-items:center;gap:12px;}
+.quote-icon{font-size:20px;flex-shrink:0;}
+.quote-text{font-size:13px;color:var(--text);font-style:italic;line-height:1.5;}
+.quote-author{font-size:11px;color:var(--muted);margin-top:3px;}
+
+/* ACHIEVEMENTS */
+.achievements-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px;}
+.badge{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:16px 12px;text-align:center;transition:all 0.2s;}
+.badge.earned{border-color:rgba(227,179,65,0.4);background:linear-gradient(135deg,#1a1500,#1c1800);}
+.badge.earned:hover{transform:translateY(-2px);box-shadow:0 4px 20px rgba(227,179,65,0.15);}
+.badge-icon{font-size:28px;margin-bottom:8px;filter:grayscale(1);opacity:0.3;}
+.badge.earned .badge-icon{filter:none;opacity:1;}
+.badge-name{font-size:12px;font-weight:600;color:var(--muted);}
+.badge.earned .badge-name{color:var(--yellow);}
+.badge-desc{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3;}
+
+/* FORMS */
+.log-form{display:flex;flex-direction:column;gap:16px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.form-group{display:flex;flex-direction:column;gap:6px;}
+.form-group label{font-size:12px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:var(--muted);}
+.form-group input,.form-group select,.form-group textarea{background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:10px 14px;outline:none;transition:border-color 0.15s;}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--cyan);}
+.form-group textarea{resize:vertical;min-height:80px;}
+.form-group select option{background:var(--bg2);}
+
+/* TIMER */
+.timer-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:28px;text-align:center;margin-bottom:24px;transition:border-color 0.3s;}
+.timer-section.running{border-color:rgba(86,211,100,0.3);}
+.timer-section.break-mode{border-color:rgba(167,139,250,0.4);background:linear-gradient(135deg,#12101a,#141018);}
+.timer-display{font-family:'Space Mono',monospace;font-size:64px;font-weight:700;color:var(--cyan);letter-spacing:-2px;margin:12px 0;transition:color 0.3s;}
+.timer-display.running{color:var(--green-light);animation:pulse 2s infinite;}
+.timer-display.break{color:var(--purple);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.7;}}
+.timer-label{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+.timer-continuing{font-size:13px;color:var(--orange);margin-top:8px;font-weight:500;display:none;}
+.timer-btns{display:flex;gap:12px;justify-content:center;margin-top:20px;flex-wrap:wrap;}
+.pomodoro-status{margin-top:12px;font-size:13px;color:var(--purple);font-weight:500;display:none;}
+.pomodoro-progress{display:none;margin-top:12px;background:var(--bg3);border-radius:99px;height:6px;overflow:hidden;max-width:300px;margin-left:auto;margin-right:auto;}
+.pomodoro-progress-fill{height:100%;border-radius:99px;background:var(--cyan);transition:width 1s linear;}
+.pomodoro-progress-fill.break-fill{background:var(--purple);}
+
+/* BUTTONS */
+.btn{font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;padding:10px 22px;border-radius:8px;border:none;cursor:pointer;transition:all 0.15s;}
+.btn-primary{background:var(--cyan);color:#0d1117;}
+.btn-primary:hover{background:#5de0e7;transform:translateY(-1px);}
+.btn-danger{background:rgba(218,54,51,0.15);color:var(--red);border:1px solid rgba(218,54,51,0.3);}
+.btn-danger:hover{background:rgba(218,54,51,0.25);}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.btn-ghost:hover{border-color:rgba(255,255,255,0.2);color:var(--text);}
+.btn-success{background:rgba(46,160,67,0.15);color:var(--green-light);border:1px solid rgba(86,211,100,0.3);}
+.btn-success:hover{background:rgba(46,160,67,0.25);}
+.btn-purple{background:rgba(167,139,250,0.15);color:var(--purple);border:1px solid rgba(167,139,250,0.3);}
+.btn-purple:hover{background:rgba(167,139,250,0.25);}
+
+/* HISTORY TABLE */
+.sessions-table{width:100%;border-collapse:collapse;}
+.sessions-table th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--border);}
+.sessions-table td{padding:12px;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:middle;}
+.tag{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:500;}
+.del-btn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;padding:4px 8px;border-radius:6px;transition:all 0.15s;}
+.del-btn:hover{color:var(--red);background:rgba(218,54,51,0.1);}
+.session-row{cursor:pointer;}
+.session-row:hover td{background:rgba(57,208,216,0.03)!important;}
+.session-expand{display:none;background:rgba(57,208,216,0.03);}
+.session-expand.open{display:table-row;}
+.session-expand td{padding:12px 24px 16px!important;border-bottom:1px solid var(--border)!important;}
+.expand-inner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.expand-notes{flex:1;font-size:13px;color:var(--muted);font-style:italic;min-width:160px;}
+.btn-continue{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;padding:7px 16px;border-radius:7px;background:rgba(57,208,216,0.12);color:var(--cyan);border:1px solid rgba(57,208,216,0.3);cursor:pointer;transition:all 0.15s;}
+.btn-continue:hover{background:rgba(57,208,216,0.22);}
+
+/* MODAL */
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;}
+.modal-backdrop.open{display:flex;}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:16px;width:700px;max-width:95vw;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;}
+.modal-header{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border);}
+.modal-title{font-family:'Space Mono',monospace;font-size:16px;font-weight:700;color:var(--text);}
+.modal-close{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:4px 8px;border-radius:6px;transition:all 0.15s;}
+.modal-close:hover{color:var(--text);background:rgba(255,255,255,0.06);}
+.modal-body{overflow-y:auto;padding:0;flex:1;}
+
+/* GOALS PAGE */
+.goals-form{display:flex;flex-direction:column;gap:16px;margin-bottom:24px;}
+.goal-item{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-radius);padding:16px 20px;}
+.goal-item-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.goal-item-label{font-size:14px;font-weight:600;color:var(--text);}
+.goal-item-val{font-family:'Space Mono',monospace;font-size:13px;color:var(--cyan);}
+
+/* CONFETTI */
+.confetti-piece{position:fixed;width:10px;height:10px;top:-10px;border-radius:2px;animation:confetti-fall 2s ease-in forwards;pointer-events:none;z-index:9999;}
+@keyframes confetti-fall{0%{transform:translateY(0) rotate(0deg);opacity:1;}100%{transform:translateY(110vh) rotate(720deg);opacity:0;}}
+
+/* CALENDAR */
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.cal-header{font-size:11px;color:var(--muted);text-align:center;padding:4px 0;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;}
+.cal-day{aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;cursor:default;border:1px solid transparent;transition:all 0.1s;}
+.cal-day.has-study{cursor:pointer;border-color:rgba(57,208,216,0.2);background:rgba(57,208,216,0.08);}
+.cal-day.has-study:hover{border-color:var(--cyan);background:rgba(57,208,216,0.15);}
+.cal-day.today{border-color:var(--cyan)!important;background:rgba(57,208,216,0.12)!important;}
+.cal-day.other-month{opacity:0.25;}
+.cal-day-num{font-size:12px;font-weight:500;}
+.cal-day-dot{width:4px;height:4px;border-radius:50%;background:var(--cyan);margin-top:2px;}
+.cal-nav{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+.cal-nav-btn{background:none;border:1px solid var(--border);color:var(--muted);font-size:16px;padding:4px 12px;border-radius:6px;cursor:pointer;transition:all 0.15s;}
+.cal-nav-btn:hover{border-color:var(--cyan);color:var(--cyan);}
+.cal-month-label{font-family:'Space Mono',monospace;font-size:15px;font-weight:700;color:var(--text);flex:1;text-align:center;}
+
+.empty-state{text-align:center;padding:48px;color:var(--muted);}
+.empty-state .big{font-size:40px;margin-bottom:12px;}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg2);border:1px solid var(--green);color:var(--green-light);padding:12px 20px;border-radius:10px;font-size:14px;font-weight:500;opacity:0;transform:translateY(10px);transition:all 0.3s;pointer-events:none;z-index:9998;max-width:320px;}
+.toast.show{opacity:1;transform:translateY(0);}
+
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-logo">study<span>.track</span></div>
+    <div class="nav-item active" onclick="showPage('dashboard',this)"><span class="nav-icon">📊</span> Dashboard</div>
+    <div class="nav-item" onclick="showPage('log',this)"><span class="nav-icon">⏱️</span> Log Session</div>
+    <div class="nav-item" onclick="showPage('pomodoro',this)"><span class="nav-icon">🍅</span> Pomodoro</div>
+    <div class="nav-item" onclick="showPage('history',this)"><span class="nav-icon">📋</span> History</div>
+    <div class="nav-item" onclick="showPage('calendar',this)"><span class="nav-icon">📅</span> Calendar</div>
+    <div class="nav-item" onclick="showPage('achievements',this)"><span class="nav-icon">🏆</span> Achievements</div>
+    <div class="nav-item" onclick="showPage('goals',this)"><span class="nav-icon">🎯</span> Goals</div>
+    <div class="sidebar-section">account</div>
+    <div class="nav-item" onclick="showPage('settings',this)"><span class="nav-icon">⚙️</span> Settings</div>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="page-header"><div class="page-title">Analytics <span>&amp;</span> Statistics</div></div>
+      <div class="quote-card" id="quote-card">
+        <div class="quote-icon">💡</div>
+        <div><div class="quote-text" id="quote-text">Loading...</div><div class="quote-author" id="quote-author"></div></div>
+      </div>
+      <div id="daily-goal-banner" class="goal-banner" style="display:none;margin-bottom:14px;">
+        <div class="goal-top">
+          <div class="goal-label">🎯 Daily Goal</div>
+          <div class="goal-val" id="daily-goal-val">0 / 0h</div>
+        </div>
+        <div class="goal-bar-bg"><div class="goal-bar-fill" id="daily-goal-fill" style="width:0%"></div></div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card streak-current">
+          <div class="stat-icon">🔥</div>
+          <div class="stat-label">Current Streak</div>
+          <div class="stat-value orange" id="stat-current-streak">0</div>
+          <div class="stat-sub">days</div>
+        </div>
+        <div class="stat-card streak-best">
+          <div class="stat-icon">🏆</div>
+          <div class="stat-label">Longest Streak</div>
+          <div class="stat-value green" id="stat-longest-streak">0</div>
+          <div class="stat-sub">days — all-time best</div>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="mini-stat"><div class="val" id="stat-total-time">0s</div><div class="lbl">Total Focus Time</div></div>
+        <div class="mini-stat clickable" onclick="openSessionsModal()"><div class="val" id="stat-total-sessions">0</div><div class="lbl">Total Sessions ↗</div></div>
+        <div class="mini-stat"><div class="val" id="stat-active-days">0</div><div class="lbl">Active Days</div></div>
+        <div class="mini-stat"><div class="val" id="stat-avg">0s</div><div class="lbl">Avg / Session</div></div>
+      </div>
+      <div class="week-banner">
+        <div class="week-label">📈 This Week</div>
+        <div class="week-stat"><div class="wval" id="stat-week-time">0s</div><div class="wlbl">Focus</div></div>
+        <div class="week-stat"><div class="wval purple" id="stat-week-sessions">0</div><div class="wlbl">Sessions</div></div>
+      </div>
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title"><span class="dot"></span>Activity (Last 14 Days)</div>
+          <div style="position:relative;height:200px;"><canvas id="barChart" role="img" aria-label="Study activity bar chart">No data yet.</canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title"><span class="dot" style="background:var(--purple)"></span>By Subject</div>
+          <div style="position:relative;height:200px;"><canvas id="subjectChart" role="img" aria-label="Subject breakdown chart">No data yet.</canvas></div>
+        </div>
+      </div>
+      <div style="margin-top:14px;" class="chart-card">
+        <div class="chart-title"><span class="dot" style="background:var(--green-light)"></span>Activity Heatmap</div>
+        <div class="heatmap-wrap">
+          <div id="heatmap" class="heatmap-grid"></div>
+          <div class="heatmap-legend">Less <div class="hm-cell-sm hm-0"></div><div class="hm-cell-sm hm-1"></div><div class="hm-cell-sm hm-2"></div><div class="hm-cell-sm hm-3"></div><div class="hm-cell-sm hm-4"></div> More</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOG SESSION -->
+    <div id="page-log" class="page">
+      <div class="page-header"><div class="page-title">Log <span>Session</span></div></div>
+      <div class="timer-section" id="timer-section">
+        <div class="timer-label" id="timer-label">Session Timer</div>
+        <div class="timer-display" id="timer-display">00:00:00</div>
+        <div class="timer-continuing" id="timer-continuing">⚡ Continuing previous session — timer includes past time</div>
+        <div class="timer-btns">
+          <button class="btn btn-primary" id="timer-start-btn" onclick="startTimer()">▶ Start</button>
+          <button class="btn btn-ghost" id="timer-pause-btn" onclick="pauseTimer()" style="display:none">⏸ Pause</button>
+          <button class="btn btn-success" id="timer-save-btn" onclick="saveTimerSession()" style="display:none">✓ Save Session</button>
+          <button class="btn btn-danger" id="timer-reset-btn" onclick="resetTimer()" style="display:none">↺ Reset</button>
+        </div>
+        <div id="timer-subject-row" style="display:none;margin-top:16px;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;">
+          <input id="timer-subject" placeholder="Subject (e.g. Math)" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:8px 14px;outline:none;width:200px;">
+          <input id="timer-notes" placeholder="Notes (optional)" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:8px 14px;outline:none;width:200px;">
+        </div>
+      </div>
+    </div>
+
+    <!-- POMODORO -->
+    <div id="page-pomodoro" class="page">
+      <div class="page-header"><div class="page-title">🍅 <span>Pomodoro</span></div></div>
+      <div class="timer-section" id="pomo-section">
+        <div class="timer-label" id="pomo-label">FOCUS SESSION</div>
+        <div class="timer-display" id="pomo-display">02:00:00</div>
+        <div class="pomodoro-status" id="pomo-status"></div>
+        <div style="font-size:12px;color:var(--cyan);margin-top:4px;min-height:18px;" id="pomo-elapsed"></div>
+        <div class="pomodoro-progress" id="pomo-progress"><div class="pomodoro-progress-fill" id="pomo-fill" style="width:100%"></div></div>
+        <div style="margin-top:12px;font-size:13px;color:var(--muted);" id="pomo-cycle-info">Session 1 of ∞ — 0 completed</div>
+        <div class="timer-btns">
+          <button class="btn btn-primary" id="pomo-start-btn" onclick="pomoStart()">▶ Start Focus</button>
+          <button class="btn btn-ghost" id="pomo-pause-btn" onclick="pomoPause()" style="display:none">⏸ Pause</button>
+          <button class="btn btn-success" id="pomo-save-btn" onclick="pomoSaveNow()" style="display:none">✓ Save Now</button>
+          <button class="btn btn-danger" id="pomo-reset-btn" onclick="pomoReset()" style="display:none">↺ Reset</button>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;" id="pomo-subject-row">
+          <input id="pomo-subject" placeholder="Subject (optional — set before starting)" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:8px 14px;outline:none;width:280px;">
+        </div>
+      </div>
+      <div class="card">
+        <div class="chart-title" style="margin-bottom:16px;">⚙️ Settings</div>
+        <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end;">
+          <div class="form-group" style="flex:1;min-width:140px;">
+            <label>Focus Duration (min)</label>
+            <input type="number" id="pomo-focus-dur" value="120" min="1" max="480" onchange="pomoUpdateSettings()">
+          </div>
+          <div class="form-group" style="flex:1;min-width:140px;">
+            <label>Break Duration (min)</label>
+            <input type="number" id="pomo-break-dur" placeholder="e.g. 10" min="1" max="60" onchange="pomoUpdateSettings()">
+          </div>
+        </div>
+        <div style="margin-top:16px;font-size:13px;color:var(--muted);">Completed focus sessions are automatically saved to your study history.</div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="page-history" class="page">
+      <div class="page-header">
+        <div class="page-title">Session <span>History</span></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="history-filter" placeholder="Filter by subject..." onkeyup="filterHistory()" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:7px 12px;outline:none;width:180px;">
+          <button class="btn btn-ghost" onclick="loadHistory()">↻</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div id="history-body"><div class="empty-state"><div class="big">📚</div>No sessions yet.</div></div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div id="page-calendar" class="page">
+      <div class="page-header"><div class="page-title">📅 <span>Calendar</span></div></div>
+      <div class="card">
+        <div class="cal-nav">
+          <button class="cal-nav-btn" onclick="calPrev()">‹</button>
+          <div class="cal-month-label" id="cal-month-label">June 2026</div>
+          <button class="cal-nav-btn" onclick="calNext()">›</button>
+        </div>
+        <div class="calendar-grid" id="cal-headers"></div>
+        <div style="margin-top:4px;" class="calendar-grid" id="cal-grid"></div>
+      </div>
+    </div>
+
+    <!-- ACHIEVEMENTS -->
+    <div id="page-achievements" class="page">
+      <div class="page-header"><div class="page-title">🏆 <span>Achievements</span></div></div>
+      <div class="card">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:4px;" id="badge-earned-count">0 of 10 earned</div>
+        <div class="achievements-grid" id="achievements-grid"></div>
+      </div>
+    </div>
+
+    <!-- GOALS -->
+    <div id="page-goals" class="page">
+      <div class="page-header"><div class="page-title">🎯 <span>Goals</span></div></div>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="chart-title" style="margin-bottom:16px;">Set Your Goals</div>
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Daily Goal (hours)</label>
+              <input type="number" id="goal-daily" min="0" max="24" step="0.5" placeholder="e.g. 4" value="">
+            </div>
+            <div class="form-group">
+              <label>Weekly Goal (hours)</label>
+              <input type="number" id="goal-weekly" min="0" max="168" step="1" placeholder="e.g. 20" value="">
+            </div>
+          </div>
+          <button class="btn btn-primary" style="align-self:flex-start" onclick="saveGoals()">Save Goals</button>
+        </div>
+      </div>
+      <div class="card" id="goals-progress-card" style="display:none;">
+        <div class="chart-title" style="margin-bottom:16px;">Progress</div>
+        <div style="display:flex;flex-direction:column;gap:16px;" id="goals-progress"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="page-settings" class="page">
+      <div class="page-header"><div class="page-title">⚙️ <span>Settings</span></div></div>
+      <div class="card">
+        <div style="color:var(--muted);font-size:14px;line-height:1.8;">
+          <p>Your data is stored in <strong style="color:var(--cyan)">study.db</strong> in the app folder.</p><br>
+          <p>To back up: copy <code style="background:var(--bg3);padding:2px 8px;border-radius:4px;">study.db</code> to a safe location.</p><br>
+          <p style="font-size:12px;color:var(--muted);">study.track v2.0 — Flask + SQLite</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- SESSIONS MODAL -->
+<div class="modal-backdrop" id="sessions-modal" onclick="closeSessionsModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📋 All Sessions</div>
+      <button class="modal-close" onclick="document.getElementById('sessions-modal').classList.remove('open')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-sessions-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── QUOTES ────────────────────────────────────────────────────────────────────
+const QUOTES = [
+  {text:"The secret of getting ahead is getting started.",author:"Mark Twain"},
+  {text:"It always seems impossible until it's done.",author:"Nelson Mandela"},
+  {text:"Don't watch the clock; do what it does. Keep going.",author:"Sam Levenson"},
+  {text:"Success is the sum of small efforts, repeated day in and day out.",author:"Robert Collier"},
+  {text:"The expert in anything was once a beginner.",author:"Helen Hayes"},
+  {text:"Push yourself, because no one else is going to do it for you.",author:"Unknown"},
+  {text:"Great things never come from comfort zones.",author:"Unknown"},
+  {text:"Dream it. Wish it. Do it.",author:"Unknown"},
+  {text:"Study hard, for the well is deep, and our brains are shallow.",author:"Richard Baxter"},
+  {text:"The more that you read, the more things you will know.",author:"Dr. Seuss"},
+];
+function showQuote(){const q=QUOTES[Math.floor(Math.random()*QUOTES.length)];document.getElementById('quote-text').textContent='"'+q.text+'"';document.getElementById('quote-author').textContent='— '+q.author;}
+
+// ── SUBJECT COLORS ────────────────────────────────────────────────────────────
+const SUBJECT_COLORS=['#39d0d8','#a78bfa','#f78166','#56d364','#e3b341','#58a6ff','#ff7eb6','#79c0ff','#ffa657','#7ee787'];
+const subjectColorMap={};
+function getSubjectColor(subject){if(!subjectColorMap[subject]){const keys=Object.keys(subjectColorMap);subjectColorMap[subject]=SUBJECT_COLORS[keys.length%SUBJECT_COLORS.length];}return subjectColorMap[subject];}
+
+// ── ACHIEVEMENTS ──────────────────────────────────────────────────────────────
+const BADGES=[
+  {id:'first_session',icon:'🎯',name:'First Step',desc:'Complete your first session'},
+  {id:'hour_1',icon:'⏰',name:'One Hour',desc:'Study for 1 hour total'},
+  {id:'hours_10',icon:'📚',name:'Ten Hours',desc:'Study for 10 hours total'},
+  {id:'hours_50',icon:'🔥',name:'On Fire',desc:'Study for 50 hours total'},
+  {id:'hours_100',icon:'💯',name:'Century',desc:'Study for 100 hours total'},
+  {id:'streak_3',icon:'📅',name:'Consistent',desc:'3-day streak'},
+  {id:'streak_7',icon:'🌟',name:'Week Warrior',desc:'7-day streak'},
+  {id:'streak_30',icon:'👑',name:'Royalty',desc:'30-day streak'},
+  {id:'sessions_10',icon:'✨',name:'Dedicated',desc:'10 sessions completed'},
+  {id:'night_owl',icon:'🦉',name:'Night Owl',desc:'Study after 10 PM'},
+];
+
+function checkAchievements(stats,sessions){
+  const earned=JSON.parse(localStorage.getItem('earned_badges')||'[]');
+  const newBadges=[];
+  const totalH=stats.total_seconds/3600;
+  const check=(id,cond)=>{if(cond&&!earned.includes(id)){earned.push(id);newBadges.push(id);}};
+  check('first_session',stats.total_sessions>=1);
+  check('hour_1',totalH>=1);
+  check('hours_10',totalH>=10);
+  check('hours_50',totalH>=50);
+  check('hours_100',totalH>=100);
+  check('streak_3',stats.current_streak>=3);
+  check('streak_7',stats.current_streak>=7);
+  check('streak_30',stats.current_streak>=30);
+  check('sessions_10',stats.total_sessions>=10);
+  const hour=new Date().getHours();
+  check('night_owl',hour>=22||hour<4);
+  localStorage.setItem('earned_badges',JSON.stringify(earned));
+  newBadges.forEach(id=>{const b=BADGES.find(x=>x.id===id);if(b){confetti();toast('🏆 Achievement unlocked: '+b.name+'!',true);}});
+  return earned;
+}
+
+function renderAchievements(earned){
+  const grid=document.getElementById('achievements-grid');
+  grid.innerHTML=BADGES.map(b=>`
+    <div class="badge ${earned.includes(b.id)?'earned':''}">
+      <div class="badge-icon">${b.icon}</div>
+      <div class="badge-name">${b.name}</div>
+      <div class="badge-desc">${b.desc}</div>
+    </div>`).join('');
+  document.getElementById('badge-earned-count').textContent=earned.length+' of '+BADGES.length+' earned';
+}
+
+// ── CONFETTI ──────────────────────────────────────────────────────────────────
+function confetti(){
+  const colors=['#39d0d8','#a78bfa','#f78166','#56d364','#e3b341'];
+  for(let i=0;i<60;i++){
+    const el=document.createElement('div');
+    el.className='confetti-piece';
+    el.style.cssText=`left:${Math.random()*100}vw;background:${colors[i%colors.length]};animation-delay:${Math.random()*0.5}s;animation-duration:${1.5+Math.random()}s;transform:rotate(${Math.random()*360}deg);`;
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),3000);
+  }
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let timerInterval=null,timerSeconds=0,timerRunning=false;
+let continuingSessionId=null,continuingBaseSeconds=0;
+let barChart=null,subjectChart=null;
+let allSessions=[];
+
+// ── NAV ───────────────────────────────────────────────────────────────────────
+function showPage(name,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(el)el.classList.add('active');
+  if(name==='dashboard')loadDashboard();
+  if(name==='history')loadHistory();
+  if(name==='achievements')loadAchievementsPage();
+  if(name==='goals')loadGoalsPage();
+  if(name==='calendar')renderCalendar();
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+function toast(msg,isGold=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.borderColor=isGold?'var(--yellow)':'var(--green)';
+  t.style.color=isGold?'var(--yellow)':'var(--green-light)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ── TIMER ─────────────────────────────────────────────────────────────────────
+function pad(n){return String(n).padStart(2,'0');}
+function fmtTimer(s){return pad(Math.floor(s/3600))+':'+pad(Math.floor((s%3600)/60))+':'+pad(s%60);}
+
+function fireworkSound(){
+  try{
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    // burst of random high notes like a firework pop
+    const notes=[523,659,784,1047,1319,1568,2093];
+    notes.forEach((f,i)=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.connect(g);g.connect(audioCtx.destination);
+      o.type='sine';o.frequency.value=f;
+      const t=audioCtx.currentTime+i*0.07;
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(0.35,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+      o.start(t);o.stop(t+0.4);
+    });
+    // low boom
+    const boom=audioCtx.createOscillator(),bg=audioCtx.createGain();
+    boom.connect(bg);bg.connect(audioCtx.destination);
+    boom.type='sine';boom.frequency.setValueAtTime(120,audioCtx.currentTime);
+    boom.frequency.exponentialRampToValueAtTime(40,audioCtx.currentTime+0.3);
+    bg.gain.setValueAtTime(0.5,audioCtx.currentTime);
+    bg.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.3);
+    boom.start(audioCtx.currentTime);boom.stop(audioCtx.currentTime+0.3);
+  }catch(e){}
+}
+
+function tickSound(){
+  try{
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.connect(g);g.connect(audioCtx.destination);
+    o.type='square';o.frequency.value=900;
+    g.gain.setValueAtTime(0.04,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.04);
+    o.start(audioCtx.currentTime);o.stop(audioCtx.currentTime+0.04);
+  }catch(e){}
+}
+
+function startTimer(){
+  unlockAudio();
+  timerRunning=true;
+  document.getElementById('timer-display').classList.add('running');
+  document.getElementById('timer-section').classList.add('running');
+  document.getElementById('timer-start-btn').style.display='none';
+  document.getElementById('timer-pause-btn').style.display='';
+  document.getElementById('timer-save-btn').style.display='';
+  document.getElementById('timer-reset-btn').style.display='';
+  document.getElementById('timer-subject-row').style.display='flex';
+  timerInterval=setInterval(()=>{
+    timerSeconds++;
+    const disp=(continuingBaseSeconds||0)+timerSeconds;
+    document.getElementById('timer-display').textContent=fmtTimer(disp);
+    tickSound();
+    // celebrate every hour
+    if(disp>0 && disp%3600===0){
+      fireworkSound();
+      confetti();
+      toast('🎆 '+Math.floor(disp/3600)+' hour'+(disp/3600>1?'s':'')+' studied! Keep going! 🔥',true);
+    }
+  },1000);
+}
+
+function pauseTimer(){
+  if(timerRunning){
+    clearInterval(timerInterval);timerRunning=false;
+    document.getElementById('timer-pause-btn').textContent='▶ Resume';
+    document.getElementById('timer-display').classList.remove('running');
+    document.getElementById('timer-section').classList.remove('running');
+  }else{
+    startTimer();
+    document.getElementById('timer-pause-btn').textContent='⏸ Pause';
+  }
+}
+
+function resetTimer(){
+  clearInterval(timerInterval);
+  timerSeconds=0;timerRunning=false;continuingSessionId=null;continuingBaseSeconds=0;
+  document.getElementById('timer-display').textContent='00:00:00';
+  document.getElementById('timer-display').classList.remove('running');
+  document.getElementById('timer-section').classList.remove('running');
+  document.getElementById('timer-continuing').style.display='none';
+  document.getElementById('timer-start-btn').style.display='';
+  document.getElementById('timer-pause-btn').style.display='none';
+  document.getElementById('timer-save-btn').style.display='none';
+  document.getElementById('timer-reset-btn').style.display='none';
+  document.getElementById('timer-subject-row').style.display='none';
+  document.getElementById('timer-pause-btn').textContent='⏸ Pause';
+  document.getElementById('timer-subject').value='';
+  document.getElementById('timer-notes').value='';
+}
+
+async function saveTimerSession(){
+  const totalSecs=(continuingBaseSeconds||0)+timerSeconds;
+  if(totalSecs<1){toast('Session too short');return;}
+  const subject=document.getElementById('timer-subject').value||'General';
+  const notes=document.getElementById('timer-notes').value||'';
+  const today=new Date().toISOString().slice(0,10);
+  if(continuingSessionId){
+    await fetch('/api/sessions/'+continuingSessionId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({duration_seconds:totalSecs,notes})});
+    toast('✓ Session updated — total '+fmtTime(totalSecs)+'!');
+  }else{
+    await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:today,subject,duration_seconds:totalSecs,notes})});
+    toast('✓ Session saved — '+fmtTime(totalSecs)+'!');
+  }
+  resetTimer();
+  await refreshAllSessions();
+  checkAndRefreshAchievements();
+}
+
+// ── CONTINUE SESSION ──────────────────────────────────────────────────────────
+function continueSession(sessionId,sessionSubject,sessionSeconds,sessionNotes){
+  if(timerRunning||timerSeconds>0){if(!confirm('Reset active timer and continue this session?'))return;}
+  resetTimer();
+  continuingSessionId=sessionId;continuingBaseSeconds=sessionSeconds;
+  timerSeconds=0;
+  document.getElementById('timer-display').textContent=fmtTimer(sessionSeconds);
+  document.getElementById('timer-subject').value=sessionSubject;
+  document.getElementById('timer-notes').value=sessionNotes;
+  document.getElementById('timer-continuing').style.display='block';
+  document.getElementById('sessions-modal').classList.remove('open');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-log').classList.add('active');
+  document.querySelectorAll('.nav-item')[1].classList.add('active');
+  document.getElementById('timer-start-btn').style.display='';
+  document.getElementById('timer-pause-btn').style.display='none';
+  document.getElementById('timer-save-btn').style.display='';
+  document.getElementById('timer-reset-btn').style.display='';
+  document.getElementById('timer-subject-row').style.display='flex';
+  toast('⚡ Ready to continue "'+sessionSubject+'" — press ▶ Start');
+}
+
+// ── POMODORO ──────────────────────────────────────────────────────────────────
+let pomoInterval=null,pomoRunning=false,pomoIsBreak=false;
+let pomoSecondsLeft=7200,pomoFocusDur=7200,pomoBreakDur=600;
+let pomoCyclesCompleted=0,pomoElapsedFocusSecs=0;
+let audioCtx=null;
+
+function unlockAudio(){
+  if(!audioCtx){
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  }
+  if(audioCtx.state==='suspended')audioCtx.resume();
+}
+
+function pomoUpdateSettings(){
+  if(pomoRunning)return;
+  pomoFocusDur=parseInt(document.getElementById('pomo-focus-dur').value)*60||7200;
+  pomoBreakDur=parseInt(document.getElementById('pomo-break-dur').value)*60||600;
+  pomoSecondsLeft=pomoFocusDur;
+  pomoElapsedFocusSecs=0;
+  document.getElementById('pomo-display').textContent=fmtTimer(pomoSecondsLeft);
+  document.getElementById('pomo-fill').style.width='100%';
+}
+
+function pomoStart(){
+  unlockAudio();
+  pomoRunning=true;
+  document.getElementById('pomo-start-btn').style.display='none';
+  document.getElementById('pomo-pause-btn').style.display='';
+  document.getElementById('pomo-reset-btn').style.display='';
+  document.getElementById('pomo-save-btn').style.display='';
+  document.getElementById('pomo-status').style.display='block';
+  document.getElementById('pomo-progress').style.display='block';
+  document.getElementById('pomo-section').classList.add('running');
+  document.getElementById('pomo-display').classList.add('running');
+  updatePomoUI();
+  pomoInterval=setInterval(pomoTick,1000);
+}
+
+function pomoPause(){
+  if(pomoRunning){
+    clearInterval(pomoInterval);pomoRunning=false;
+    document.getElementById('pomo-pause-btn').textContent='▶ Resume';
+    document.getElementById('pomo-display').classList.remove('running');
+    document.getElementById('pomo-section').classList.remove('running');
+  }else{
+    unlockAudio();
+    pomoRunning=true;
+    document.getElementById('pomo-pause-btn').textContent='⏸ Pause';
+    document.getElementById('pomo-display').classList.add('running');
+    document.getElementById('pomo-section').classList.add('running');
+    pomoInterval=setInterval(pomoTick,1000);
+  }
+}
+
+function pomoReset(){
+  clearInterval(pomoInterval);pomoRunning=false;pomoIsBreak=false;
+  pomoCyclesCompleted=0;pomoElapsedFocusSecs=0;
+  pomoSecondsLeft=pomoFocusDur;
+  document.getElementById('pomo-display').textContent=fmtTimer(pomoSecondsLeft);
+  document.getElementById('pomo-display').className='timer-display';
+  document.getElementById('pomo-section').className='timer-section';
+  document.getElementById('pomo-start-btn').style.display='';
+  document.getElementById('pomo-pause-btn').style.display='none';
+  document.getElementById('pomo-reset-btn').style.display='none';
+  document.getElementById('pomo-save-btn').style.display='none';
+  document.getElementById('pomo-status').style.display='none';
+  document.getElementById('pomo-progress').style.display='none';
+  document.getElementById('pomo-pause-btn').textContent='⏸ Pause';
+  document.getElementById('pomo-cycle-info').textContent='Session 1 of ∞ — 0 completed';
+  document.getElementById('pomo-fill').style.width='100%';
+  document.getElementById('pomo-fill').className='pomodoro-progress-fill';
+  document.getElementById('pomo-label').textContent='FOCUS SESSION';
+}
+
+async function pomoSaveNow(){
+  if(pomoElapsedFocusSecs<1){toast('No focus time to save yet');return;}
+  const subject=document.getElementById('pomo-subject').value.trim()||'General';
+  const today=new Date().toISOString().slice(0,10);
+  await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({date:today,subject,duration_seconds:pomoElapsedFocusSecs,notes:'Pomodoro — saved manually'})});
+  toast('✓ Saved '+fmtTime(pomoElapsedFocusSecs)+' of focus time!');
+  pomoElapsedFocusSecs=0;
+  await refreshAllSessions();
+  checkAndRefreshAchievements();
+}
+
+function pomoTick(){
+  if(!pomoIsBreak) pomoElapsedFocusSecs++;
+  pomoSecondsLeft--;
+  document.getElementById('pomo-display').textContent=fmtTimer(pomoSecondsLeft);
+  if(!pomoIsBreak){
+    document.getElementById('pomo-elapsed').textContent='Elapsed: '+fmtTime(pomoElapsedFocusSecs);
+  }
+  const total=pomoIsBreak?pomoBreakDur:pomoFocusDur;
+  document.getElementById('pomo-fill').style.width=Math.round((pomoSecondsLeft/total)*100)+'%';
+  if(pomoSecondsLeft<=0){
+    if(!pomoIsBreak){
+      const subject=document.getElementById('pomo-subject').value.trim()||'General';
+      const today=new Date().toISOString().slice(0,10);
+      fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({date:today,subject,duration_seconds:pomoFocusDur,notes:'Pomodoro session #'+(pomoCyclesCompleted+1)})})
+        .then(()=>refreshAllSessions());
+      pomoCyclesCompleted++;
+      pomoElapsedFocusSecs=0;
+      pomoIsBreak=true;
+      pomoSecondsLeft=pomoBreakDur;
+      pomoBeep();
+      confetti();
+      toast('✅ Focus session saved! Take a '+Math.floor(pomoBreakDur/60)+' min break 🎉',true);
+      checkAndRefreshAchievements();
+    }else{
+      pomoIsBreak=false;
+      pomoSecondsLeft=pomoFocusDur;
+      pomoBeep();
+      toast('⏰ Break over! Time to focus 💪');
+    }
+    updatePomoUI();
+  }
+}
+
+function updatePomoUI(){
+  if(pomoIsBreak){
+    document.getElementById('pomo-label').textContent='BREAK TIME';
+    document.getElementById('pomo-status').textContent='😌 Rest — you earned it!';
+    document.getElementById('pomo-elapsed').textContent='';
+    document.getElementById('pomo-section').classList.add('break-mode');
+    document.getElementById('pomo-display').classList.add('break');
+    document.getElementById('pomo-display').classList.remove('running');
+    document.getElementById('pomo-fill').className='pomodoro-progress-fill break-fill';
+  }else{
+    document.getElementById('pomo-label').textContent='FOCUS SESSION';
+    document.getElementById('pomo-status').textContent='🎯 Stay focused!';
+    document.getElementById('pomo-section').classList.remove('break-mode');
+    document.getElementById('pomo-display').classList.remove('break');
+    document.getElementById('pomo-display').classList.add('running');
+    document.getElementById('pomo-fill').className='pomodoro-progress-fill';
+  }
+  document.getElementById('pomo-cycle-info').textContent='Session '+(pomoCyclesCompleted+1)+' of ∞ — '+pomoCyclesCompleted+' completed';
+}
+
+function pomoBeep(){
+  try{
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended')audioCtx.resume();
+    const freqs=pomoIsBreak?[523,659,784]:[784,659,523];
+    freqs.forEach((f,i)=>{
+      const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.connect(g);g.connect(audioCtx.destination);
+      o.frequency.value=f;o.type='sine';
+      g.gain.setValueAtTime(0.4,audioCtx.currentTime+i*0.18);
+      g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+i*0.18+0.4);
+      o.start(audioCtx.currentTime+i*0.18);
+      o.stop(audioCtx.currentTime+i*0.18+0.4);
+    });
+  }catch(e){console.log('audio error',e);}
+}
+
+// ── MANUAL ENTRY ──────────────────────────────────────────────────────────────
+async function submitManual(){
+  const date=document.getElementById('f-date').value;
+  const hours=parseInt(document.getElementById('f-hours').value)||0;
+  const minutes=parseInt(document.getElementById('f-minutes').value)||0;
+  const subject=document.getElementById('f-subject').value||'General';
+  const notes=document.getElementById('f-notes').value||'';
+  const total=(hours*3600)+(minutes*60);
+  if(!date){toast('Please select a date');return;}
+  if(total<1){toast('Duration must be at least 1 minute');return;}
+  await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,subject,duration_seconds:total,notes})});
+  toast('✓ Session added!');
+  document.getElementById('f-date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('f-subject').value='';
+  document.getElementById('f-hours').value=0;
+  document.getElementById('f-minutes').value=0;
+  document.getElementById('f-notes').value='';
+  await refreshAllSessions();
+  checkAndRefreshAchievements();
+}
+
+// ── FORMAT TIME ───────────────────────────────────────────────────────────────
+function fmtTime(secs){
+  const h=Math.floor(secs/3600),m=Math.floor((secs%3600)/60),s=secs%60;
+  if(h>0)return h+'h '+m+'m '+s+'s';
+  if(m>0)return m+'m '+s+'s';
+  return s+'s';
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+async function loadDashboard(){
+  showQuote();
+  const r=await fetch('/api/stats');
+  const s=await r.json();
+  document.getElementById('stat-current-streak').textContent=s.current_streak;
+  document.getElementById('stat-longest-streak').textContent=s.longest_streak;
+  document.getElementById('stat-total-time').textContent=fmtTime(s.total_seconds);
+  document.getElementById('stat-total-sessions').textContent=s.total_sessions;
+  document.getElementById('stat-active-days').textContent=s.active_days;
+  const avg=s.total_sessions>0?Math.floor(s.total_seconds/s.total_sessions):0;
+  document.getElementById('stat-avg').textContent=fmtTime(avg);
+  document.getElementById('stat-week-time').textContent=fmtTime(s.week_seconds);
+  document.getElementById('stat-week-sessions').textContent=s.week_phases;
+
+  // Daily goal
+  const goals=JSON.parse(localStorage.getItem('study_goals')||'{}');
+  if(goals.daily){
+    const goalSecs=goals.daily*3600;
+    const todayStr=new Date().toISOString().slice(0,10);
+    const todaySecs=s.heatmap[todayStr]||0;
+    const pct=Math.min(100,Math.round((todaySecs/goalSecs)*100));
+    document.getElementById('daily-goal-banner').style.display='block';
+    document.getElementById('daily-goal-val').textContent=fmtTime(todaySecs)+' / '+goals.daily+'h';
+    const fill=document.getElementById('daily-goal-fill');
+    fill.style.width=pct+'%';
+    fill.className='goal-bar-fill'+(pct>=100?' done':'');
+  }
+
+  // Bar chart
+  const labels=Object.keys(s.chart_data).map(d=>new Date(d+'T00:00:00').toLocaleDateString('en',{month:'short',day:'numeric'}));
+  const values=Object.values(s.chart_data);
+  if(barChart)barChart.destroy();
+  barChart=new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{labels,datasets:[{data:values,backgroundColor:values.map(v=>v>0?'rgba(57,208,216,0.7)':'rgba(57,208,216,0.12)'),borderColor:'rgba(57,208,216,0.9)',borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#7d8590',font:{size:10},maxRotation:45,autoSkip:false},grid:{color:'rgba(255,255,255,0.04)'}},
+              y:{ticks:{color:'#7d8590',font:{size:10},callback:v=>Math.floor(v/60)+'m'},grid:{color:'rgba(255,255,255,0.04)'}}}}
+  });
+
+  // Subject chart
+  const sr=await fetch('/api/sessions');
+  allSessions=await sr.json();
+  const subjectTotals={};
+  allSessions.forEach(s=>{
+    const sub=s.subject||'General';
+    const secs=s.duration_seconds||(s.duration_minutes||0)*60;
+    subjectTotals[sub]=(subjectTotals[sub]||0)+secs;
+  });
+  const subLabels=Object.keys(subjectTotals);
+  const subValues=Object.values(subjectTotals);
+  const subColors=subLabels.map(l=>getSubjectColor(l));
+  if(subjectChart)subjectChart.destroy();
+  if(subLabels.length){
+    subjectChart=new Chart(document.getElementById('subjectChart'),{
+      type:'doughnut',
+      data:{labels:subLabels,datasets:[{data:subValues,backgroundColor:subColors,borderColor:'rgba(0,0,0,0.3)',borderWidth:2}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#7d8590',font:{size:11},boxWidth:12}}}}
+    });
+  }
+
+  buildHeatmap(s.heatmap);
+  const earned=checkAchievements(s,allSessions);
+  renderAchievements(earned);
+}
+
+function heatLevel(secs){if(!secs)return 0;if(secs<1800)return 1;if(secs<3600)return 2;if(secs<7200)return 3;return 4;}
+
+function buildHeatmap(data){
+  const container=document.getElementById('heatmap');container.innerHTML='';
+  const today=new Date(),startDate=new Date(today);
+  startDate.setDate(startDate.getDate()-(26*7)+1);
+  const cols=[];let col=[],cur=new Date(startDate);
+  while(cur<=today){
+    col.push(new Date(cur));
+    if(cur.getDay()===6||cur.getTime()===today.getTime()){cols.push([...col]);col=[];}
+    cur.setDate(cur.getDate()+1);
+  }
+  cols.forEach(week=>{
+    const colDiv=document.createElement('div');colDiv.className='heatmap-col';
+    const firstDay=week[0].getDay();
+    for(let i=0;i<firstDay;i++){const p=document.createElement('div');p.className='heatmap-cell hm-0';colDiv.appendChild(p);}
+    week.forEach(day=>{
+      const iso=day.toISOString().slice(0,10),secs=data[iso]||0;
+      const cell=document.createElement('div');
+      cell.className='heatmap-cell hm-'+heatLevel(secs);
+      cell.title=iso+(secs?': '+fmtTime(secs):': no study');
+      colDiv.appendChild(cell);
+    });
+    container.appendChild(colDiv);
+  });
+}
+
+// ── HISTORY ───────────────────────────────────────────────────────────────────
+function buildSessionsTable(sessions){
+  if(!sessions.length)return'<div class="empty-state"><div class="big">📚</div>No sessions yet. Start studying!</div>';
+  return`<table class="sessions-table" style="width:100%">
+    <thead><tr><th>Date</th><th>Subject</th><th>Duration</th><th>Notes</th><th></th></tr></thead>
+    <tbody>${sessions.map(s=>{
+      const secs=s.duration_seconds||(s.duration_minutes||0)*60;
+      const color=getSubjectColor(s.subject||'General');
+      return`
+      <tr class="session-row" id="row-${s.id}">
+        <td onclick="toggleExpand(${s.id})" style="color:var(--muted);font-size:13px;cursor:pointer">${s.date}</td>
+        <td onclick="toggleExpand(${s.id})" style="cursor:pointer"><span class="tag" style="background:${color}22;color:${color}">${s.subject||'General'}</span></td>
+        <td onclick="toggleExpand(${s.id})" style="font-family:'Space Mono',monospace;color:var(--cyan);cursor:pointer">${fmtTime(secs)}</td>
+        <td onclick="toggleExpand(${s.id})" style="color:var(--muted);font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer">${s.notes||'—'}</td>
+        <td><button class="del-btn" onclick="deleteSession(${s.id})">✕</button></td>
+      </tr>
+      <tr class="session-expand" id="expand-${s.id}">
+        <td colspan="5">
+          <div class="expand-inner">
+            <div class="expand-notes">${s.notes?'"'+s.notes+'"':'No notes for this session.'}</div>
+            <button class="btn-continue" id="continue-${s.id}">▶ Continue this session</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+function attachSessionHandlers(sessions){
+  sessions.forEach(s=>{
+    const btn=document.getElementById('continue-'+s.id);
+    const secs=s.duration_seconds||(s.duration_minutes||0)*60;
+    if(btn)btn.addEventListener('click',()=>continueSession(s.id,s.subject||'General',secs,s.notes||''));
+  });
+}
+
+function toggleExpand(id){
+  const row=document.getElementById('expand-'+id);
+  const isOpen=row.classList.contains('open');
+  document.querySelectorAll('.session-expand.open').forEach(r=>r.classList.remove('open'));
+  if(!isOpen)row.classList.add('open');
+}
+
+async function refreshAllSessions(){
+  const r=await fetch('/api/sessions');
+  allSessions=await r.json();
+  // if history page is visible, re-render it live
+  if(document.getElementById('page-history').classList.contains('active')){
+    document.getElementById('history-body').innerHTML=buildSessionsTable(allSessions);
+    attachSessionHandlers(allSessions);
+  }
+}
+
+async function loadHistory(){
+  await refreshAllSessions();
+}
+
+function filterHistory(){
+  const q=document.getElementById('history-filter').value.toLowerCase();
+  const filtered=allSessions.filter(s=>(s.subject||'General').toLowerCase().includes(q)||(s.notes||'').toLowerCase().includes(q));
+  document.getElementById('history-body').innerHTML=buildSessionsTable(filtered);
+  attachSessionHandlers(filtered);
+}
+
+async function deleteSession(id){
+  if(!confirm('Delete this session?'))return;
+  await fetch('/api/sessions/'+id,{method:'DELETE'});
+  toast('Session deleted');
+  loadHistory();
+  if(document.getElementById('sessions-modal').classList.contains('open'))openSessionsModal();
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+async function openSessionsModal(){
+  document.getElementById('sessions-modal').classList.add('open');
+  const r=await fetch('/api/sessions');
+  const sessions=await r.json();
+  document.getElementById('modal-sessions-body').innerHTML=buildSessionsTable(sessions);
+  attachSessionHandlers(sessions);
+}
+function closeSessionsModal(e){if(e.target===document.getElementById('sessions-modal'))document.getElementById('sessions-modal').classList.remove('open');}
+
+// ── CALENDAR ──────────────────────────────────────────────────────────────────
+let calDate=new Date();
+async function renderCalendar(){
+  const r=await fetch('/api/stats');const stats=await r.json();
+  const heatmap=stats.heatmap;
+  const year=calDate.getFullYear(),month=calDate.getMonth();
+  const monthNames=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('cal-month-label').textContent=monthNames[month]+' '+year;
+  const headers=document.getElementById('cal-headers');
+  headers.innerHTML=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="cal-header">${d}</div>`).join('');
+  const grid=document.getElementById('cal-grid');grid.innerHTML='';
+  const firstDay=new Date(year,month,1).getDay();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const daysInPrev=new Date(year,month,0).getDate();
+  const today=new Date().toISOString().slice(0,10);
+  // prev month padding
+  for(let i=firstDay-1;i>=0;i--){
+    const d=document.createElement('div');d.className='cal-day other-month';
+    d.innerHTML=`<div class="cal-day-num">${daysInPrev-i}</div>`;grid.appendChild(d);
+  }
+  for(let d=1;d<=daysInMonth;d++){
+    const iso=year+'-'+String(month+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const secs=heatmap[iso]||0;
+    const div=document.createElement('div');
+    div.className='cal-day'+(secs>0?' has-study':'')+(iso===today?' today':'');
+    div.innerHTML=`<div class="cal-day-num">${d}</div>${secs>0?'<div class="cal-day-dot"></div>':''}`;
+    if(secs>0)div.title=fmtTime(secs)+' studied';
+    grid.appendChild(div);
+  }
+}
+function calPrev(){calDate=new Date(calDate.getFullYear(),calDate.getMonth()-1,1);renderCalendar();}
+function calNext(){calDate=new Date(calDate.getFullYear(),calDate.getMonth()+1,1);renderCalendar();}
+
+// ── ACHIEVEMENTS PAGE ─────────────────────────────────────────────────────────
+async function loadAchievementsPage(){
+  const r=await fetch('/api/stats');const stats=await r.json();
+  const earned=checkAchievements(stats,allSessions);
+  renderAchievements(earned);
+}
+
+// ── GOALS ─────────────────────────────────────────────────────────────────────
+function saveGoals(){
+  const daily=parseFloat(document.getElementById('goal-daily').value)||0;
+  const weekly=parseFloat(document.getElementById('goal-weekly').value)||0;
+  localStorage.setItem('study_goals',JSON.stringify({daily,weekly}));
+  toast('✓ Goals saved!');
+  loadGoalsPage();
+}
+
+async function loadGoalsPage(){
+  const goals=JSON.parse(localStorage.getItem('study_goals')||'{}');
+  document.getElementById('goal-daily').value=goals.daily||'';
+  document.getElementById('goal-weekly').value=goals.weekly||'';
+  if(!goals.daily&&!goals.weekly){document.getElementById('goals-progress-card').style.display='none';return;}
+  const r=await fetch('/api/stats');const stats=await r.json();
+  document.getElementById('goals-progress-card').style.display='block';
+  const prog=document.getElementById('goals-progress');prog.innerHTML='';
+  const todayStr=new Date().toISOString().slice(0,10);
+  if(goals.daily){
+    const goalSecs=goals.daily*3600;
+    const todaySecs=stats.heatmap[todayStr]||0;
+    const pct=Math.min(100,Math.round((todaySecs/goalSecs)*100));
+    prog.innerHTML+=goalBlock('Today',fmtTime(todaySecs),goals.daily+'h',pct);
+  }
+  if(goals.weekly){
+    const goalSecs=goals.weekly*3600;
+    const pct=Math.min(100,Math.round((stats.week_seconds/goalSecs)*100));
+    prog.innerHTML+=goalBlock('This Week',fmtTime(stats.week_seconds),goals.weekly+'h',pct);
+  }
+}
+
+function goalBlock(label,current,target,pct){
+  return`<div class="goal-item">
+    <div class="goal-item-header"><div class="goal-item-label">${label}</div><div class="goal-item-val">${current} / ${target} (${pct}%)</div></div>
+    <div class="goal-bar-bg"><div class="goal-bar-fill${pct>=100?' done':''}" style="width:${pct}%"></div></div>
+  </div>`;}
+
+async function checkAndRefreshAchievements(){
+  const r=await fetch('/api/stats');const stats=await r.json();
+  checkAchievements(stats,allSessions);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  loadDashboard();
+});
+</script>
+</body>
+</html>
