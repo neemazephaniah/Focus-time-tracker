@@ -1,12 +1,11 @@
 # 📚 Study Tracker — Setup Guide
 
 ## Requirements
-- Python 3 (you already have this ✅)
-- macOS (you already have this ✅)
+- Python 3 
 
 ---
 
-## Setup (do this once)
+## Setup 
 
 1. **Move this folder** somewhere permanent, like your Desktop or Documents.
 
